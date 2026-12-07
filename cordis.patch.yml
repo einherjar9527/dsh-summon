@@ -1,0 +1,17 @@
+# dsh-summon 的 bundle patch —— 把「随时唤出」助手挂进 DSH 配置树。
+#
+# 一个 entry 就够：
+#   id   必须是 dsh-summon（与包名一致，便于按行覆盖配置）
+#   name 不带引号会按模块名解析到本包的 lib/index.js
+#
+# 可选的 config 字段（都由宿主半边读取，改完重启 DSH 生效）：
+#   model:        { provider, model }        指定模型，缺省用 DSH 当前的默认模型
+#   temperature:  0.7                        采样温度，缺省不传
+#   maxTokens:    1024                       输出上限，缺省不传
+#   extraPrompt:  "回答控制在 200 字内"      追加在系统提示之后
+- insert:
+    - id: dsh-summon
+      name: 'dsh-summon'
+      config:
+        includeClipboard: true
+        extraPrompt: ''

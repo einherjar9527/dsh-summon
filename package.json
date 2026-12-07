@@ -1,0 +1,66 @@
+{
+  "name": "dsh-summon",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Summon：按一下热键，在任意应用上方唤出 DSH 助手——复用 DSH 的模型与工具，支持截图、联网、读写文件与一键带进 DSH 会话。",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./lib/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./client": "./client.js"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "runtime",
+    "locale",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check lib/index.js && node --check runtime/overlay/main.js && node --check client.js"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "summon",
+    "hotkey",
+    "overlay",
+    "electron",
+    "desktop-assistant"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.18.2"
+  },
+  "license": "MIT",
+  "author": "renching",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/einherjar9527/dsh-summon.git"
+  },
+  "homepage": "https://github.com/einherjar9527/dsh-summon#readme",
+  "bugs": {
+    "url": "https://github.com/einherjar9527/dsh-summon/issues"
+  }
+}

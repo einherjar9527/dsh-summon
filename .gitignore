@@ -1,0 +1,8 @@
+node_modules/
+scripts/preview/user-data/
+scripts/preview/preview.png
+scripts/preview/preview-stop.png
+notes/
+*.log
+*.tgz
+.DS_Store

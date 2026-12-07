@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:"
+    />
+    <title>Summon</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: rgba(24, 24, 27, 0.94);
+        --bg-soft: rgba(255, 255, 255, 0.05);
+        --line: rgba(255, 255, 255, 0.09);
+        --ink: #ececf1;
+        --muted: #9a9aa5;
+        --accent: #7c9cff;
+        --danger: #ff7b72;
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+      }
+
+      #app {
+        height: calc(100% - 16px);
+        margin: 8px;
+        /* 底部只留 3px：按钮行尽量贴近卡片下沿 */
+        padding: 10px 14px 2px;
+        border-radius: 16px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        box-shadow: 0 18px 48px color-mix(in srgb, #000 32%, transparent);
+        color: var(--ink);
+        -webkit-app-region: drag;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        flex: none;
+      }
+
+      .brand {
+        font-weight: 600;
+        color: var(--ink);
+        letter-spacing: 0.01em;
+        flex: none;
+      }
+
+      .chips {
+        display: flex;
+        gap: 6px;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .chip {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        border: 1px solid var(--line);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 200px;
+        font-size: 11px;
+      }
+
+      .chip.warn {
+        color: #ffd479;
+      }
+
+      .pill {
+        -webkit-app-region: no-drag;
+        font-size: 11px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        cursor: pointer;
+        font-family: inherit;
+        white-space: nowrap;
+        flex: none;
+      }
+
+      .pill:hover {
+        color: var(--ink);
+        border-color: color-mix(in srgb, var(--ink) 22%, transparent);
+      }
+
+      .pill.on {
+        color: var(--bg);
+        background: var(--accent);
+        border-color: transparent;
+        font-weight: 600;
+      }
+
+      .icon-btn {
+        -webkit-app-region: no-drag;
+        width: 26px;
+        height: 26px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border-radius: 8px;
+        background: transparent;
+        border: 1px solid var(--line);
+        color: var(--muted);
+        cursor: pointer;
+        flex: none;
+      }
+
+      .icon-btn:hover {
+        color: var(--ink);
+        background: color-mix(in srgb, var(--ink) 10%, transparent);
+      }
+
+      .icon-btn.on {
+        background: var(--accent);
+        border-color: transparent;
+        color: var(--bg);
+      }
+
+      .icon-btn svg {
+        width: 13px;
+        height: 13px;
+        display: block;
+      }
+
+      /* ---------- 消息列表：人右机左 ---------- */
+
+      #messages {
+        -webkit-app-region: no-drag;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 2px 2px 6px;
+        user-select: text;
+      }
+
+      #messages::-webkit-scrollbar,
+      textarea::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      #messages::-webkit-scrollbar-track,
+      textarea::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      #messages::-webkit-scrollbar-thumb,
+      textarea::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--ink) 18%, transparent);
+        border-radius: 3px;
+      }
+
+      #messages::-webkit-scrollbar-thumb:hover,
+      textarea::-webkit-scrollbar-thumb:hover {
+        background: color-mix(in srgb, var(--ink) 30%, transparent);
+      }
+
+      .msg {
+        display: flex;
+        gap: 8px;
+        max-width: 100%;
+      }
+
+      .msg.user {
+        justify-content: flex-end;
+      }
+
+      .msg.assistant {
+        justify-content: flex-start;
+      }
+
+      .bubble {
+        max-width: 78%;
+        padding: 9px 13px;
+        border-radius: 14px;
+        font-size: 13.5px;
+        line-height: 1.68;
+        word-break: break-word;
+      }
+
+      .msg.user .bubble {
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
+        border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+        border-bottom-right-radius: 5px;
+        white-space: pre-wrap;
+      }
+
+      .msg.assistant .bubble {
+        background: var(--bg-soft);
+        border: 1px solid var(--line);
+        border-bottom-left-radius: 5px;
+      }
+
+      .msg.assistant .bubble.error {
+        border-color: color-mix(in srgb, var(--danger) 42%, transparent);
+        color: var(--danger);
+      }
+
+      .msg.assistant .bubble p {
+        margin: 0 0 8px;
+      }
+      .msg.assistant .bubble p:last-child {
+        margin-bottom: 0;
+      }
+      .msg.assistant .bubble pre {
+        margin: 8px 0;
+        padding: 9px 11px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--ink) 9%, transparent);
+        overflow-x: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.55;
+      }
+      .msg.assistant .bubble code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--ink) 10%, transparent);
+      }
+      .msg.assistant .bubble pre code {
+        background: none;
+        padding: 0;
+      }
+      .msg.assistant .bubble ul,
+      .msg.assistant .bubble ol {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      .msg.assistant .bubble li {
+        margin: 2px 0;
+      }
+      .msg.assistant .bubble h3 {
+        font-size: 13.5px;
+        margin: 10px 0 6px;
+      }
+      .msg.assistant .bubble a {
+        color: var(--accent);
+      }
+
+      .reasoning {
+        color: var(--muted);
+        font-size: 12px;
+        font-style: italic;
+        margin-bottom: 6px;
+      }
+
+      .caret::after {
+        content: '▍';
+        color: var(--accent);
+        animation: blink 1s steps(2, start) infinite;
+      }
+
+      @keyframes blink {
+        to {
+          visibility: hidden;
+        }
+      }
+
+      /* ---------- 历史 / 审批 ---------- */
+
+      #approval {
+        -webkit-app-region: no-drag;
+        display: none;
+        flex: none;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: rgba(255, 196, 0, 0.09);
+        border: 1px solid rgba(255, 196, 0, 0.34);
+      }
+
+      #approval.show {
+        display: flex;
+      }
+
+      .ap-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #ffd479;
+      }
+
+      .ap-detail {
+        margin: 0;
+        max-height: 110px;
+        overflow: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        line-height: 1.55;
+        color: rgba(255, 255, 255, 0.82);
+        white-space: pre-wrap;
+        word-break: break-all;
+      }
+
+      .ap-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+      }
+
+      /* ---------- 输入区 ---------- */
+
+      /* 消息区与输入区之间的分隔线：它本身就是拖动把手 */
+      .grip {
+        -webkit-app-region: no-drag;
+        flex: none;
+        height: 11px;
+        margin: 2px 0 2px;
+        cursor: ns-resize;
+        position: relative;
+      }
+
+      .grip::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 1px;
+        background: var(--line);
+        transition: background 120ms ease;
+      }
+
+      .grip:hover::after,
+      .grip.dragging::after {
+        background: color-mix(in srgb, var(--accent) 60%, transparent);
+        height: 2px;
+        margin-top: -0.5px;
+      }
+
+      footer {
+        -webkit-app-region: no-drag;
+        flex: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      textarea {
+        width: 100%;
+        height: auto;
+        min-height: 26px;
+        max-height: 45vh;
+        resize: none;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--ink);
+        font-size: var(--input-font, 13px);
+        line-height: 1.55;
+        font-family: inherit;
+        padding: 1px 0;
+      }
+
+      textarea::placeholder {
+        color: color-mix(in srgb, var(--ink) 34%, transparent);
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .hint {
+        flex: 1;
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        opacity: 0;
+        transition: opacity 200ms ease;
+      }
+
+      .hint.show {
+        opacity: 1;
+      }
+
+      button.act {
+        border: 1px solid var(--line);
+        background: var(--bg-soft);
+        color: var(--ink);
+        font-size: 11.5px;
+        line-height: 1.5;
+        padding: 3px 9px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-family: inherit;
+      }
+
+      button.act:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--ink) 12%, transparent);
+      }
+      button.act:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      /* 顶栏图标必须显式 no-drag：header 在拖动区内，否则点击会被当成拖窗口 */
+      .icon-act {
+        -webkit-app-region: no-drag;
+      }
+
+      /* 自绘悬浮提示：原生 title 在无边框窗口里触发慢且样式不可控 */
+      #tooltip {
+        position: fixed;
+        z-index: 20;
+        max-width: 240px;
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--bg) 82%, var(--ink) 8%);
+        border: 1px solid var(--line);
+        color: var(--ink);
+        font-size: 11.5px;
+        line-height: 1.5;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 120ms ease;
+        box-shadow: 0 6px 18px color-mix(in srgb, #000 28%, transparent);
+        white-space: normal;
+        word-break: break-word;
+      }
+
+      #tooltip.show {
+        opacity: 1;
+      }
+
+      /* 临时 / 记忆：两枚图标按状态显示 */
+      #mode .ico-memory { display: none; }
+      #mode.memory .ico-memory { display: block; }
+      #mode.memory .ico-ephemeral { display: none; }
+      #mode.ephemeral { color: var(--accent); }
+
+      /* 次级工具按钮：图标 + 悬停提示 */
+      .icon-act {
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border-radius: 50%;
+        border: none;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        flex: none;
+        transition: background 140ms ease, color 140ms ease;
+      }
+
+      .icon-act:hover:not(:disabled) {
+        color: var(--ink);
+      }
+
+      .icon-act:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+
+      .icon-act.on {
+        color: var(--accent);
+      }
+
+      .icon-act.on:hover:not(:disabled) {
+        color: var(--accent);
+      }
+
+      .icon-act svg {
+        width: 15px;
+        height: 15px;
+        display: block;
+      }
+
+      /* 发送：图标按钮，圆形、强调色 */
+      .send-btn {
+        -webkit-app-region: no-drag;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--accent);
+        cursor: pointer;
+        flex: none;
+      }
+
+      .send-btn:hover:not(:disabled) {
+        filter: brightness(1.2);
+      }
+
+      .send-btn:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+
+      .send-btn svg {
+        width: 15px;
+        height: 15px;
+        display: block;
+        /* 箭头的视觉重心偏上，下移半像素做光学居中 */
+        transform: translateY(0.5px);
+      }
+
+      /* 生成中：发送键变成中断键（方块） */
+      .send-btn .ico-stop {
+        display: none;
+        transform: none;
+      }
+
+      .send-btn.stop .ico-stop {
+        display: block;
+      }
+
+      .send-btn.stop .ico-send {
+        display: none;
+      }
+
+      .send-btn.stop {
+        background: transparent;
+        color: var(--ink);
+      }
+
+      button.act.primary {
+        background: var(--accent);
+        border-color: transparent;
+        color: var(--bg);
+        font-weight: 600;
+      }
+      button.act.primary:hover:not(:disabled) {
+        background: #93afff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <span class="brand">Summon</span>
+        <div class="chips" id="chips"></div>
+        <button class="icon-act" id="open-dsh" data-tip="把这段对话带进 DSH 的新会话继续聊" aria-label="在 DSH 中继续">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6" />
+            <path d="M10 14 21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
+        </button>
+        <button class="icon-act ephemeral" id="mode" data-tip="临时会话：不记录上下文，也不进历史" aria-label="临时会话">
+          <svg class="ico-ephemeral" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />
+          </svg>
+          <svg class="ico-memory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+          </svg>
+        </button>
+        <button class="icon-act" id="pin" data-tip="钉住：失焦也不收起窗口" aria-label="钉住">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 4h8v5l2 3H6l2-3V4z" />
+            <path d="M12 12v8" />
+          </svg>
+        </button>
+      </header>
+
+      <div id="messages"></div>
+
+      <div id="approval">
+        <div class="ap-head" id="ap-title">需要确认</div>
+        <pre class="ap-detail" id="ap-detail"></pre>
+        <div class="ap-actions">
+          <button class="act" id="ap-deny">拒绝</button>
+          <button class="act primary" id="ap-allow">允许并执行</button>
+        </div>
+      </div>
+
+      <div class="grip" id="grip" data-tip="拖动调整输入框高度"></div>
+
+      <footer>
+        <textarea id="prompt" rows="1"></textarea>
+        <div class="row">
+          <span class="hint" id="hint"></span>
+          <button class="icon-act" id="shot" data-tip="截取当前屏幕，挂到这次提问上" aria-label="截图">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="12.5" r="4" />
+            </svg>
+          </button>
+          <button class="icon-act" id="new" data-tip="开始一段新对话（当前对话保留在历史里）" aria-label="新对话">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+          </button>
+          <button class="send-btn" id="send" data-tip="发送（Enter）" aria-label="发送">
+            <svg class="ico-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5" />
+              <path d="M5 12l7-7 7 7" />
+            </svg>
+            <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="7" y="7" width="10" height="10" rx="2" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+    </div>
+    <div id="tooltip" hidden></div>
+    <script src="renderer.js"></script>
+  </body>
+</html>

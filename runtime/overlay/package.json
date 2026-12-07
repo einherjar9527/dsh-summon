@@ -1,0 +1,7 @@
+{
+  "name": "dsh-summon-overlay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "dsh-summon 的常驻悬浮窗助手进程（Electron）",
+  "main": "main.js"
+}

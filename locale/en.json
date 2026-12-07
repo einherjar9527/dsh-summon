@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Summon",
+    "description": "Press a hotkey to summon a DSH assistant over any app. Ask with the clipboard or a screenshot attached, use web search, read or write files and run commands (each confirmed), or hand the conversation over to a new DSH session. Reuses your DSH models and credentials."
+  }
+}
