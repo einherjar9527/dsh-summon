@@ -1,6 +1,6 @@
 {
   "name": "dsh-summon",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "Summon：按一下热键，在任意应用上方唤出 DSH 助手——复用 DSH 的模型与工具，支持截图、联网、读写文件与一键带进 DSH 会话。",
   "icon": "icon.svg",

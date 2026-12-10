@@ -40,6 +40,18 @@ const ANSWER = [
   '```',
 ].join('\n')
 
+const SHOT_ANSWER = [
+  '这是 `TypeError: Cannot read properties of undefined (reading \'map\')`，意思是调用 `map` 的那个值是 `undefined`。',
+  '',
+  '常见原因：',
+  '',
+  '1. **数据还没到**：`data.items.map(...)` 执行时 `data.items` 仍是初始值',
+  '2. **字段名不一致**：接口返回的是 `list`，代码里写成了 `items`',
+  '3. **层级多看/少看了一层**：`res.data` 可能已经解包过',
+  '',
+  '先打一行 `console.log(data)` 确认结构，再用 `data.items ?? []` 兜底。',
+].join('\n')
+
 const ipcCalls = []
 ipcMain.handle('overlay:ask', async (_event, request) => {
   ipcCalls.push({ channel: 'ask', request })
@@ -149,10 +161,14 @@ app.whenReady().then(async () => {
     await sleep(150)
   }
 
+  const shotMode = process.argv.includes('--with-screenshot')
+  const question = shotMode ? '这个报错是什么意思？' : '缩放点积注意力为什么要除以根号 d_k？'
+  const answerText = shotMode ? SHOT_ANSWER : ANSWER
+
   await win.webContents.executeJavaScript(`
     (() => {
       const box = document.getElementById('prompt')
-      box.value = '缩放点积注意力为什么要除以根号 d_k？'
+      box.value = ${JSON.stringify(question)}
       box.dispatchEvent(new Event('input'))
       document.getElementById('send').click()
       return true
@@ -162,19 +178,39 @@ app.whenReady().then(async () => {
 
   // 逐块喂，模拟真实流式输出
   const step = 12
-  for (let index = 0; index < ANSWER.length; index += step) {
-    win.webContents.send('stream:delta', { id: 'preview', text: ANSWER.slice(index, index + step) })
-    await sleep(28)
+  const stopMode = process.argv.includes('--stop-state')
+  const stopAt = stopMode ? Math.floor(answerText.length * 0.45) : answerText.length
+
+  const feed = async (from, to) => {
+    for (let index = from; index < to; index += step) {
+      win.webContents.send('stream:delta', { id: 'preview', text: answerText.slice(index, index + step) })
+      await sleep(28)
+    }
   }
-  if (process.argv.includes('--stop-state')) {
-    await sleep(200)
+
+  await feed(0, stopAt)
+
+  if (stopMode) {
+    // 生成到一半：滚动到顶部让提问完整可见，然后截图（发送键此时是中断键）
+    await sleep(250)
+    await win.webContents.executeJavaScript(
+      "(() => { const m = document.getElementById('messages'); if (m) m.scrollTop = 0; return true })()",
+    )
+    await sleep(150)
     const stopImage = await win.webContents.capturePage()
     fs.writeFileSync(path.join(__dirname, 'preview-stop.png'), stopImage.toPNG())
     console.log('stop-state written')
   }
 
+  await feed(stopAt, answerText.length)
   win.webContents.send('stream:done', { id: 'preview', usage: { inputTokens: 1200, outputTokens: 210 } })
-  await sleep(500)
+  await sleep(200)
+
+  if (shotMode) {
+    win.webContents.send('overlay:screenshot', { region: true })
+    // 等提示文字自己淡出，只留「已附带截图」徽章
+    await sleep(3300)
+  }
 
   const geometry = await win.webContents.executeJavaScript(`(() => {
     const box = (sel) => {
